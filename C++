@@ -1,0 +1,332 @@
+#include <iostream>
+#include <fstream>
+#include <iomanip>
+#include <string>
+using namespace std;
+
+class Employee
+{
+  protected:
+    int id;
+    char type;
+    char name[15], desig[15];
+    float basic, hra, da, gross, ded, net;
+
+  public:
+    Employee()
+    {
+	id = 0;
+    }
+    Employee(int i)
+    {
+	id = i;
+    }
+    int getId()
+    {
+	return id;
+    }
+    char getType()
+    {
+	return type;
+    }
+    void getData();
+    void showRow();
+    void showSlip();
+};
+
+// Entering employee details
+void Employee::getData()
+{
+    cout << "Enter name (max 14 letters): ";
+    cin.ignore();
+    cin.getline(name, 15);
+    cout << "Enter designation: ";
+    cin.getline(desig, 15);
+    cout << "Enter basic salary: ";
+    cin >> basic;
+    while (cin.fail() || basic <= 0)
+    {
+	cin.clear();
+	cin.ignore(100, '\n');
+	cout << "Invalid salary! Enter again: ";
+	cin >> basic;
+    }
+}
+
+// Display the details of employee
+void Employee::showRow()
+{
+    cout << "\n----------------------------\n";
+    cout << "Employee ID: " << id << endl;
+    cout << "Employee Type: " << type << endl;
+    cout << "Employee Name: " << name << endl;
+    cout << "Employee Designation: " << desig << endl;
+    cout << "Basic Salary: " << basic << endl;
+    cout << "Gross Salary: " << gross << endl;
+    cout << "Net Salary: "  << net << endl;
+    cout << "------------------------------\n";
+}
+
+// Generate Salary slip of employee
+void Employee::showSlip()
+{
+    cout << "\n------------ SALARY SLIP ------------\n";
+    cout << "Employee ID  : " << id << endl;
+    cout << "Name         : " << name << endl;
+    cout << "Designation  : " << desig << endl;
+    if (type == 'P')
+	cout << "Type         : Permanent\n";
+    else
+	cout << "Type         : Contractual\n";
+    cout << "-------------------------------------\n";
+    cout << "Basic Salary : " << basic << endl;
+    cout << "HRA          : " << hra << endl;
+    cout << "DA           : " << da << endl;
+    cout << "Gross Salary : " << gross << endl;
+    cout << "Deductions   : " << ded << endl;
+    cout << "-------------------------------------\n";
+    cout << "Net Salary   : " << net << endl;
+    cout << "-------------------------------------\n";
+}
+
+// permanent employee: HRA 20%, DA 40%, PF 12% of basic
+class Permanent : public Employee
+{
+  public:
+    Permanent(int i) : Employee(i)
+    {
+	type = 'P';         // P: permanent employee
+    }
+    void calculate()
+    {
+	hra = basic * 0.20;
+	da = basic * 0.40;
+	gross = basic + hra + da;
+	ded = basic * 0.12;
+	net = gross - ded;
+    }
+};
+
+// contractual employee: HRA 10%, DA 10%, tax 10% of gross
+class Contractual : public Employee
+{
+  public:
+    Contractual(int i) : Employee(i)
+    {
+	type = 'C';      // C: contractual employee
+    }
+    void calculate()
+    {
+	hra = basic * 0.10;
+	da = basic * 0.10;
+	gross = basic + hra + da;
+	ded = gross * 0.10;
+	net = gross - ded;
+    }
+};
+
+Employee emp[50];
+int count = 0;
+
+void loadFile()
+{
+    ifstream fin("EMP.DAT", ios::in | ios::binary);
+    while (count < 50 && fin.read((char*)&emp[count], sizeof(Employee)))
+	count++;
+    fin.close();
+}
+
+void saveFile()
+{
+    int i;
+    ofstream fout("EMP.DAT", ios::out | ios::binary);
+    if (!fout)
+    {
+	cout << "Error: cannot open file!\n";
+	return;
+    }
+    for (i = 0; i < count; i++)
+	fout.write((char*)&emp[i], sizeof(Employee));
+    fout.close();
+}
+
+int readId()
+{
+    int id;
+    cout << "Enter employee id: ";
+    cin >> id;
+    while (cin.fail() || id <= 0)
+    {
+	cin.clear();
+	cin.ignore(100, '\n');
+	cout << "Invalid id! Enter again: ";
+	cin >> id;
+    }
+    return id;
+}
+
+// returns position of employee in array, -1 if not found
+int findEmp(int id)
+{
+    int i;
+    for (i = 0; i < count; i++)
+	if (emp[i].getId() == id)
+	    return i;
+    return -1;
+}
+
+void addEmp()
+{
+    int id;
+    char ch;
+    if (count == 50)
+    {
+	cout << "List is full!\n";
+	return;
+    }
+    id = readId();
+    if (findEmp(id) != -1)
+    {
+	cout << "This id already exists!\n";
+	return;
+    }
+    cout << "1. Permanent   2. Contractual : ";
+    cin >> ch;
+    if (ch == '1')
+    {
+	Permanent p(id);
+	p.getData();
+	p.calculate();
+	emp[count] = p;
+    }
+    else if (ch == '2')
+    {
+	Contractual c(id);
+	c.getData();
+	c.calculate();
+	emp[count] = c;
+    }
+    else
+    {
+	cout << "Wrong choice!\n";
+	return;
+    }
+    count++;
+    saveFile();
+    cout << "Employee added.\n";
+}
+
+void showAll()
+{
+    int i;
+    if (count == 0)
+    {
+	cout << "No records found.\n";
+	return;
+    }
+    for (i = 0; i < count; i++)
+	emp[i].showRow();
+}
+
+void searchEmp()
+{
+    int i = findEmp(readId());
+    if (i == -1)
+	cout << "Employee not found!\n";
+    else
+	emp[i].showRow();
+}
+
+void updateEmp()
+{
+    int id = readId();
+    int i = findEmp(id);
+    if (i == -1)
+    {
+	cout << "Employee not found!\n";
+	return;
+    }
+    if (emp[i].getType() == 'P')
+    {
+	Permanent p(id);
+	p.getData();
+	p.calculate();
+	emp[i] = p;
+    }
+    else
+    {
+	Contractual c(id);
+	c.getData();
+	c.calculate();
+	emp[i] = c;
+    }
+    saveFile();
+    cout << "Record updated.\n";
+}
+
+void deleteEmp()
+{
+    int j, i = findEmp(readId());
+    if (i == -1)
+    {
+	cout << "Employee not found!\n";
+	return;
+    }
+    for (j = i; j < count - 1; j++)
+	emp[j] = emp[j + 1];
+    count--;
+    saveFile();
+    cout << "Record deleted.\n";
+}
+
+void printSlip()
+{
+    int i = findEmp(readId());
+    if (i == -1)
+	cout << "Employee not found!\n";
+    else
+	emp[i].showSlip();
+}
+
+int main()
+{
+    char choice;
+    loadFile();
+    cout << setiosflags(ios::fixed) << setprecision(2);
+    do
+    {
+	cout << "===== EMPLOYEE PAYROLL SYSTEM =====\n";
+	cout << "1. Add Employee\n";
+	cout << "2. Display All Employees\n";
+	cout << "3. Search Employee\n";
+	cout << "4. Update Employee\n";
+	cout << "5. Delete Employee\n";
+	cout << "6. Print Salary Slip\n";
+	cout << "7. Exit\n";
+	cout << "Enter your choice: ";
+	cin >> choice;
+	switch (choice)
+	{
+	    case '1': addEmp();
+	    break;
+	    case '2': showAll();
+	    break;
+	    case '3': searchEmp();
+	    break;
+	    case '4': updateEmp();
+	    break;
+	    case '5': deleteEmp();
+	    break;
+	    case '6': printSlip();
+	    break;
+	    case '7': cout << "Bye! have a nice day\n";
+	    break;
+	    default:  cout << "Invalid choice!\n";
+	}
+	if (choice != '7')
+	{
+	    cout << "\nPress any key to continue...";
+	    return 0;
+	}
+    } while (choice != '7');
+}
